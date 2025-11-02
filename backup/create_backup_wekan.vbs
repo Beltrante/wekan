@@ -4,31 +4,35 @@
 
 Option Explicit
 
-Dim shell, fso, projectDir, logFile, cmd, timeStamp, dumpFolderName, dumpFolderPath, dateSuffix
-
-' === CONFIGURAZIONE ===
-' Folder dove verrà aperto il prompt dei comandi.
-projectDir = "C:\Users\matte\Desktop\WeKan"   ' <-- TODO: Modifica con il percorso della cartella di progetto Wekan
-' Percorso file di log
-logFile = projectDir & "\backup\logs\create_backup_log.txt"
+' === VARIABILI ===
+Dim shell, fso, projectDir, scriptPath, scriptFolder, logFile
+Dim cmd, timeStamp, dumpFolderName, dumpFolderPath, dateSuffix
 
 ' === INIZIALIZZAZIONE ===
 Set shell = CreateObject("WScript.Shell")
 Set fso = CreateObject("Scripting.FileSystemObject")
 
-' Data e ora in formato leggibile
+' === PATHS ===
+scriptPath = WScript.ScriptFullName ' Percorso completo dello script
+scriptFolder = fso.GetParentFolderName(scriptPath) ' Cartella che contiene lo script (backup)
+projectDir = fso.GetParentFolderName(scriptFolder) ' Cartella di progetto per comandi docker (una sopra "backup")
+logFile = scriptFolder & "\logs\create_backup_log.txt" ' Percorso file di log
+
+' === DEFINIZIONE FOLDERS ===
+dateSuffix = Right("0" & Day(Now),2) & "_" & Right("0" & Month(Now),2) & "_" & Year(Now) ' Suffisso data per il nome del dump
+dumpFolderName = "dump_" & dateSuffix ' Nome e percorso del dump finale
+dumpFolderPath = scriptFolder & "\backups\" & dumpFolderName
+If Not fso.FolderExists(scriptFolder & "\logs") Then ' Controlla esistenza folder logs
+    fso.CreateFolder scriptFolder & "\logs"
+End If
+If Not fso.FolderExists(scriptFolder & "\backups") Then ' Controlla esistenza folder backups
+    fso.CreateFolder scriptFolder & "\backups"
+End If
+
+
+' === DATA E ORA PER LOGS ===
 timeStamp = "[" & Year(Now) & "-" & Right("0" & Month(Now),2) & "-" & Right("0" & Day(Now),2) & _
             " " & Right("0" & Hour(Now),2) & ":" & Right("0" & Minute(Now),2) & ":" & Right("0" & Second(Now),2) & "]"
-
-' Suffisso data per il nome del dump
-dateSuffix = Right("0" & Day(Now),2) & "_" & Right("0" & Month(Now),2) & "_" & Year(Now)
-' Nome e percorso del dump finale
-dumpFolderName = "dump_" & dateSuffix
-dumpFolderPath = projectDir & "\backup\backups\" & dumpFolderName
-' Crea la cartella di destinazione se non esiste
-If Not fso.FolderExists(dumpFolderPath) Then
-    fso.CreateFolder dumpFolderPath
-End If
 
 ' === COMANDO COMPLETO ===
 cmd = "cmd /c cd /d """ & projectDir & """ && " & _

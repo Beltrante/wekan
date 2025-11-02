@@ -39,3 +39,7 @@ ehthumbs.db
 # Chart dependencies
 /helm/wekan/**/*.tgz
 /helm/wekan/charts
+# Backups
+/backup/backups/*
+/backup/logs/*
+/backup/toRestore/*
