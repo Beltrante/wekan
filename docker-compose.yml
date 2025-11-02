@@ -85,6 +85,25 @@
 #-------------------------------------------------------------------------
 
 services:
+  mongo-express:
+    # basic auth: admin:pass (not related to DB) to insert in popup when accessing http://localhost:8081
+    image: mongo-express:latest
+    container_name: wekan-mongo-express
+    environment:
+      ME_CONFIG_MONGODB_URL: "mongodb://wekandb:27017/wekan"
+      ME_CONFIG_MONGODB_ENABLE_ADMIN: 'false'
+      ### ME_CONFIG_BASICAUTH_USERNAME: ''          # Remove basic auth
+      ### ME_CONFIG_BASICAUTH_PASSWORD: ''          # Remove basic auth
+      ### ME_CONFIG_MONGODB_ADMINUSERNAME: wekan    # Admin username for MongoDB
+      ### ME_CONFIG_MONGODB_ADMINPASSWORD: wekan    # Admin password (replace if you set one)
+      ### ME_CONFIG_MONGODB_SERVER: wekandb         # This must match your MongoDB service name
+    ports:
+      - "8081:8081"                               # Access via http://localhost:8081
+    networks:
+      - wekan-tier
+    depends_on:
+      wekandb:
+        condition: service_healthy
 
   wekandb:
     #-------------------------------------------------------------------------------------
@@ -92,6 +111,7 @@ services:
     image: mongo:7
     #-------------------------------------------------------------------------------------
     container_name: wekan-db
+
     restart: always
     # command: mongod --oplogSize 128
     # Syslog: mongod --syslog --oplogSize 128 --quiet
@@ -99,15 +119,22 @@ services:
     command: mongod --logpath /dev/null --oplogSize 128 --quiet
     networks:
       - wekan-tier
-    expose:
-      - 27017
-    ports:
-      - 27017:27017
+    # expose:
+    #   - 27017
+    # ports:
+    #   - 27017:27017
     volumes:
       - /etc/localtime:/etc/localtime:ro
       - wekan-db:/data/db
       - wekan-db-dump:/dump
+      - wekan-db-config:/data/configdb   # <-- explicitly map configdb to avoid anonymous volume
+
       #- /etc/timezone:/etc/timezone:ro # Do not use https://github.com/wekan/wekan/issues/5123
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   wekan:
     #-------------------------------------------------------------------------------------
@@ -182,7 +209,7 @@ services:
       # If without https, can be only wekan node, no need for Caddy/Nginx/Apache if you don't need them
       #  - http://example.com
       #  - http://boards.example.com
-      - ROOT_URL=http://192.168.1.11   # <=== using at local LAN
+      - ROOT_URL=http://192.168.1.25   # <=== using at local LAN
       # - ROOT_URL=http://localhost  #   <=== using only at same laptop/desktop where Wekan is installed
       #---------------------------------------------------------------
       # ==== EMAIL SETTINGS ====
@@ -799,6 +826,8 @@ volumes:
   wekan-db:
     driver: local
   wekan-db-dump:
+    driver: local
+  wekan-db-config:   # <-- new named volume for configdb
     driver: local
 
 networks:
